@@ -510,10 +510,10 @@ async def upload_recipe_images(recipe_id: str, images: list[UploadFile] = File(.
             sort_order = (row[0] or 0) + 1
             db.execute(
                 "INSERT INTO recipe_images (id, recipe_id, image_hash, title, sort_order) VALUES (?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), recipe_id, digest, image.filename.replace('"', "") if image.filename else "foto", sort_order),
+                (str(uuid.uuid4()), recipe_id, filename, image.filename.replace('"', "") if image.filename else "foto", sort_order),
             )
             db.commit()
-        results.append({"id": str(uuid.uuid4()), "image_hash": digest, "sort_order": sort_order})
+        results.append({"id": str(uuid.uuid4()), "image_hash": filename, "sort_order": sort_order})
     return results
 
 
