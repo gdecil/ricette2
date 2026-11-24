@@ -256,7 +256,7 @@ function renderLibrary() {
   const categoriesForFilter = availableCategories();
   $('#category-tabs').innerHTML = `<button class="category-tab ${selectedCategory ? '' : 'active'}" data-category="" type="button">Tutte <span>${state.recipes.length}</span></button>${categoriesForFilter.map(category => { const count = state.recipes.filter(recipe => categoryLabels(recipe).includes(category)).length; return `<button class="category-tab ${selectedCategory === category ? 'active' : ''}" data-category="${escapeHtml(category)}" type="button">${escapeHtml(category)} <span>${count}</span></button>`; }).join('')}`;
   const visibleRecipes = state.recipes.filter(recipe => !selectedCategory || categoryLabels(recipe).includes(selectedCategory));
-  grid.insertAdjacentHTML('beforeend', visibleRecipes.map(recipeCard).join(''));
+  grid.innerHTML = visibleRecipes.map(recipeCard).join('');
   $('#category-tabs').querySelectorAll('.category-tab').forEach(button => button.addEventListener('click', () => { state.category = button.dataset.category; renderLibrary(); }));
   grid.querySelectorAll('[data-favorite]').forEach(button => button.addEventListener('click', async (event) => { event.stopPropagation(); await fetch(`/api/recipes/${button.dataset.favorite}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({favorite: button.textContent === '♡'}) }); loadLibrary(); }));
   grid.querySelectorAll('.recipe-image').forEach(image => image.addEventListener('click', () => showRecipeDetail(state.recipes.find(recipe => recipe.id === image.closest('.recipe-card').dataset.id))));
