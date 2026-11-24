@@ -349,11 +349,12 @@ function navigateSlideshow(dir) {
   const len = state.detailImages.length;
   if (!len) return;
   state.currentSlide = (state.currentSlide + dir + len) % len;
-  const slides = document.querySelectorAll('#recipe-slideshow .slide');
-  slides.forEach(s => s.classList.remove('active'));
-  slides[state.currentSlide]?.classList.add('active');
+  const slide = document.querySelector('#recipe-slideshow .slide');
+  slide.classList.remove('active');
+  slide.querySelector('img').src = '/images/' + state.detailImages[state.currentSlide].image_hash;
+  slide.querySelector('.slide-caption').textContent = state.detailImages[state.currentSlide].title || '';
   const counter = document.querySelector('#recipe-slideshow .counter');
-  if (counter) counter.textContent = `${state.currentSlide + 1} / ${len}`;
+  if (counter) counter.textContent = state.currentSlide + 1 + ' / ' + len;
   document.querySelectorAll('#recipe-slideshow .thumb').forEach((t, i) => t.classList.toggle('active', i === state.currentSlide));
 }
 
