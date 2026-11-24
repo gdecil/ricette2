@@ -264,9 +264,10 @@ function renderLibrary() {
 function showRecipeDetail(recipe) {
   if (!recipe) return;
   state.detailRecipeId = recipe.id;
+  $('#recipe-detail-content').replaceChildren();
   const list = (items, tag) => (items || []).length ? `<${tag}>${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</${tag}>` : '<p>Non disponibile</p>';
   const nutrition = Object.entries(recipe.nutrition || {}).map(([key, value]) => `${escapeHtml(key)}: ${escapeHtml(value)}`).join(' · ');
-  $('#recipe-detail-content').insertAdjacentHTML('beforeend', `${recipe.image_path ? `<div class="recipe-detail-image" style="background-image:url('${recipe.image_path}')"></div>` : ''}<div class="recipe-detail-content"><small>${escapeHtml(recipe.source_site || 'ricetta')}</small><h2>${escapeHtml(recipe.title)}</h2><label class="status-control">Stato ricetta <select id="recipe-status"><option value="da provare" ${recipe.status === 'da provare' ? 'selected' : ''}>Da provare</option><option value="in preparazione" ${recipe.status === 'in preparazione' ? 'selected' : ''}>In preparazione</option><option value="già preparata" ${recipe.status === 'già preparata' ? 'selected' : ''}>Già preparata</option></select></label><div class="recipe-detail-meta">${[['Preparazione', recipe.prep_time], ['Cottura', recipe.cook_time], ['Totale', recipe.total_time], ['Porzioni', recipe.servings], ['Cucina', recipe.cuisine], ['Valutazione', recipe.rating]].filter(([, value]) => value).map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div><p>${escapeHtml(recipe.description || 'Nessuna descrizione disponibile.')}</p><h4>Ingredienti</h4>${list(recipe.ingredients, 'ul')}<h4>Procedimento</h4>${list(recipe.instructions, 'ol')}${nutrition ? `<h4>Informazioni nutrizionali</h4><p>${nutrition}</p>` : ''}<form id="manual-text-form" class="manual-text-form"><label for="manual-text">Testo aggiuntivo</label><textarea id="manual-text" rows="8" placeholder="Incolla qui una ricetta o degli appunti...">${escapeHtml(recipe.manual_text || '')}</textarea><button class="primary" type="submit">Salva testo</button></form><h4>Fonte originale</h4>${recipe.source_url.startsWith('manual://') ? '<p>Inserita manualmente</p>' : `<a class="recipe-source" href="${escapeHtml(recipe.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(recipe.source_url)}</a>`}<div class="recipe-detail-tools">${categoryInputHtml(recipe)}</div><button id="delete-recipe" class="danger-button" type="button">Elimina ricetta</button></div>); `); loadSlideshow(recipe);
+  $('#recipe-detail-content').insertAdjacentHTML('beforeend', `${recipe.image_path ? `<div class="recipe-detail-image" style="background-image:url('${recipe.image_path}')"></div>` : ''}<div class="recipe-detail-content"><small>${escapeHtml(recipe.source_site || 'ricetta')}</small><h2>${escapeHtml(recipe.title)}</h2><label class="status-control">Stato ricetta <select id="recipe-status"><option value="da provare" ${recipe.status === 'da provare' ? 'selected' : ''}>Da provare</option><option value="in preparazione" ${recipe.status === 'in preparazione' ? 'selected' : ''}>In preparazione</option><option value="già preparata" ${recipe.status === 'già preparata' ? 'selected' : ''}>Già preparata</option></select></label><div class="recipe-detail-meta">${[['Preparazione', recipe.prep_time], ['Cottura', recipe.cook_time], ['Totale', recipe.total_time], ['Porzioni', recipe.servings], ['Cucina', recipe.cuisine], ['Valutazione', recipe.rating]].filter(([, value]) => value).map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div><p>${escapeHtml(recipe.description || 'Nessuna descrizione disponibile.')}</p><h4>Ingredienti</h4>${list(recipe.ingredients, 'ul')}<h4>Procedimento</h4>${list(recipe.instructions, 'ol')}${nutrition ? `<h4>Informazioni nutrizionali</h4><p>${nutrition}</p>` : ''}<form id="manual-text-form" class="manual-text-form"><label for="manual-text">Testo aggiuntivo</label><textarea id="manual-text" rows="8" placeholder="Incolla qui una ricetta o degli appunti...">${escapeHtml(recipe.manual_text || '')}</textarea><button class="primary" type="submit">Salva testo</button></form><h4>Fonte originale</h4>${recipe.source_url.startsWith('manual://') ? '<p>Inserita manualmente</p>' : `<a class="recipe-source" href="${escapeHtml(recipe.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(recipe.source_url)}</a>`}<div class="recipe-detail-tools">${categoryInputHtml(recipe)}</div><button id="delete-recipe" class="danger-button" type="button">Elimina ricetta</button>  </div>); `); loadSlideshow(recipe.id);
   const saveRecipeCategoriesDebounced = debounce((categories) => {
     fetch(`/api/recipes/${recipe.id}`, {
       method: 'PATCH',
@@ -336,13 +337,15 @@ function renderSlideshow(images) {
     return;
   }
   const slide = images[state.currentSlide] || images[0];
-  slideshow.innerHTML = `<div class="slide-viewport"><div class="counter">${state.currentSlide + 1} / ${images.length}</div><button class="nav-btn prev" type="button">&#x25C0;</button><div class="slide active"><img src="/images/${slide.image_hash}" alt="${escapeHtml(slide.title || '')}"><div class="slide-caption">${escapeHtml(slide.title || '')}</div></div><button class="nav-btn next" type="button">&#x25B6;</button></div><div class="thumbs">${images.map((img, i) => `<div class="thumb-wrap"><button class="thumb-delete" data-id="${img.id}" type="button">&#x2715;</button><img class="thumb ${i === state.currentSlide ? 'active' : ''}" src="/images/${img.image_hash}" data-index="${i}" alt=""></div>`).join('')}</div><label class="add-images" for="recipe-slideshow-upload">＋ Aggiungi immagini<input id="recipe-slideshow-upload" type="file" accept="image/*" multiple></label>`;
+  slideshow.innerHTML = `<div class="slide-viewport"><button class="fullscreen-btn" type="button" title="Schermo intero" aria-label="Schermo intero">&#x26F6;</button><div class="counter">${state.currentSlide + 1} / ${images.length}</div><button class="nav-btn prev" type="button" aria-label="Immagine precedente">&#x25C0;</button><div class="slide active"><img src="/images/${slide.image_hash}" alt="${escapeHtml(slide.title || '')}"><div class="slide-caption">${escapeHtml(slide.title || '')}</div></div><button class="nav-btn next" type="button" aria-label="Immagine successiva">&#x25B6;</button></div><div class="thumbs">${images.map((img, i) => `<div class="thumb-wrap"><button class="thumb-delete" data-id="${img.id}" type="button" aria-label="Elimina immagine">&#x2715;</button><img class="thumb ${i === state.currentSlide ? 'active' : ''}" src="/images/${img.image_hash}" data-index="${i}" alt=""></div>`).join('')}</div><label class="add-images" for="recipe-slideshow-upload">＋ Aggiungi immagini<input id="recipe-slideshow-upload" type="file" accept="image/*" multiple></label>`;
   // Events
   slideshow.querySelector('.prev').onclick = () => navigateSlideshow(-1);
   slideshow.querySelector('.next').onclick = () => navigateSlideshow(1);
+  slideshow.querySelector('.fullscreen-btn').onclick = toggleSlideshowFullscreen;
   slideshow.querySelectorAll('.thumb').forEach(btn => btn.onclick = () => onThumbClick(+btn.dataset.index));
   slideshow.querySelectorAll('.thumb-delete').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); onDeleteImage(btn.dataset.id); });
-  slideshow.querySelector('.add-images').onchange = (e) => onUploadFiles(e);
+  const uploadInput = slideshow.querySelector('#recipe-slideshow-upload');
+  if (uploadInput) uploadInput.onchange = (e) => onUploadFiles(e);
 }
 
 function navigateSlideshow(dir) {
@@ -350,9 +353,16 @@ function navigateSlideshow(dir) {
   if (!len) return;
   state.currentSlide = (state.currentSlide + dir + len) % len;
   const slide = document.querySelector('#recipe-slideshow .slide');
-  slide.classList.remove('active');
-  slide.querySelector('img').src = '/images/' + state.detailImages[state.currentSlide].image_hash;
-  slide.querySelector('.slide-caption').textContent = state.detailImages[state.currentSlide].title || '';
+  if (!slide) return;
+  const current = state.detailImages[state.currentSlide];
+  const image = slide.querySelector('img');
+  if (image) {
+    image.src = '/images/' + current.image_hash;
+    image.alt = current.title || '';
+  }
+  const caption = slide.querySelector('.slide-caption');
+  if (caption) caption.textContent = current.title || '';
+  slide.classList.add('active');
   const counter = document.querySelector('#recipe-slideshow .counter');
   if (counter) counter.textContent = state.currentSlide + 1 + ' / ' + len;
   document.querySelectorAll('#recipe-slideshow .thumb').forEach((t, i) => t.classList.toggle('active', i === state.currentSlide));
@@ -362,6 +372,31 @@ function onThumbClick(index) {
   state.currentSlide = index;
   navigateSlideshow(0);
 }
+
+async function toggleSlideshowFullscreen() {
+  const slideshow = document.getElementById('recipe-slideshow');
+  if (!slideshow) return;
+  try {
+    if (document.fullscreenElement === slideshow) {
+      await document.exitFullscreen();
+    } else if (slideshow.requestFullscreen) {
+      await slideshow.requestFullscreen();
+    } else {
+      toast('Schermo intero non supportato da questo browser');
+    }
+  } catch (error) {
+    toast('Impossibile attivare lo schermo intero');
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  const button = document.querySelector('#recipe-slideshow .fullscreen-btn');
+  if (!button) return;
+  const active = document.fullscreenElement?.id === 'recipe-slideshow';
+  button.innerHTML = active ? '&#x2715;' : '&#x26F6;';
+  button.title = active ? 'Esci dallo schermo intero' : 'Schermo intero';
+  button.setAttribute('aria-label', button.title);
+});
 
 async function onDeleteImage(imageId) {
   if (!window.confirm('Eliminare questa immagine?')) return;
@@ -386,6 +421,7 @@ async function onUploadFiles(event) {
 }
 function showManualRecipeForm() {
   state.detailRecipeId = null;
+  $('#recipe-detail-content').replaceChildren();
   $('#recipe-detail-content').insertAdjacentHTML('beforeend', `<form id="manual-recipe-form" class="recipe-detail-content manual-recipe-form"><h2>Nuova ricetta</h2><label for="manual-title">Titolo *</label><input id="manual-title" name="title" required maxlength="200" autofocus><label for="manual-description">Descrizione</label><textarea id="manual-description" name="description" rows="2"></textarea>${categoryInputHtml({})}<div class="form-row"><label for="manual-prep-time">Preparazione<input id="manual-prep-time" name="prep_time" placeholder="es. 20 min"></label><label for="manual-cook-time">Cottura<input id="manual-cook-time" name="cook_time" placeholder="es. 35 min"></label></div><label for="manual-servings">Porzioni</label><input id="manual-servings" name="servings" placeholder="es. 4 persone"><label class="status-control">Stato ricetta <select id="manual-status" name="status"><option value="da provare" selected>Da provare</option><option value="in preparazione">In preparazione</option><option value="preparata">preparata</option></select></label><label for="manual-ingredients">Ingredienti <small>Uno per riga</small></label><textarea id="manual-ingredients" name="ingredients" rows="5" placeholder="200 g di pasta&#10;1 cipolla"></textarea><label for="manual-instructions">Procedimento <small>Un passaggio per riga</small></label><textarea id="manual-instructions" name="instructions" rows="6"></textarea><label for="manual-notes">Appunti</label><textarea id="manual-notes" name="manual_text" rows="3"></textarea><div class="form-actions"><button class="secondary" type="button" id="cancel-manual-recipe">Annulla</button><button class="primary" type="submit">Salva ricetta</button></div></form>`);
   $('#recipe-detail').classList.remove('hidden');
   setupCategoryEditor();
@@ -461,18 +497,25 @@ $('#library-search').addEventListener('input', loadLibrary); $('#ingredient-filt
 $('#run-search').addEventListener('click', runSearch); $('#online-search').addEventListener('keydown', event => { if (event.key === 'Enter') runSearch(); });
 $('#new-search').addEventListener('click', () => showView('search')); $('#empty-search').addEventListener('click', () => showView('search')); $('#import-url-toggle').addEventListener('click', () => { $('#url-import-form').classList.toggle('hidden'); if (!$('#url-import-form').classList.contains('hidden')) $('#recipe-url').focus(); }); $('#url-import-form').addEventListener('submit', importFromUrl); document.querySelectorAll('.nav-item').forEach(item => item.addEventListener('click', () => showView(item.dataset.view)));
 $('#manual-recipe-toggle').addEventListener('click', showManualRecipeForm);
-$('#close-detail').addEventListener('click', closeRecipeDetail); $('#recipe-detail').addEventListener('click', event => { if (event.target.id === 'recipe-detail') closeRecipeDetail(); }); document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRecipeDetail(); });
+$('#close-detail').addEventListener('click', closeRecipeDetail); $('#recipe-detail').addEventListener('click', event => { if (event.target.id === 'recipe-detail') closeRecipeDetail(); }); document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !document.fullscreenElement) closeRecipeDetail();
+  if (!$('#recipe-detail').classList.contains('hidden') && state.detailImages.length) {
+    if (event.key === 'ArrowLeft') { event.preventDefault(); navigateSlideshow(-1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); navigateSlideshow(1); }
+  }
+});
 
-// Shift+wheel column resize
+// Shift/Alt + wheel resizes recipe cards.
 const CELL_MIN_KEY = 'ricette_cell_min';
-let cellMin = parseInt(localStorage.getItem(CELL_MIN_KEY)) || 220;
+let cellMin = parseInt(localStorage.getItem(CELL_MIN_KEY)) || 270;
 document.documentElement.style.setProperty('--cell-min', cellMin + 'px');
 document.addEventListener('wheel', (e) => {
-  if (!e.shiftKey) return;
-  const grid = document.getElementById('recipe-grid');
-  if (!grid || !document.activeElement.closest('.recipe-grid')) return;
+  if (!e.shiftKey && !e.altKey) return;
+  if (!e.target.closest?.('#recipe-grid')) return;
+  const delta = e.deltaY || e.deltaX;
+  if (!delta) return;
   e.preventDefault();
-  cellMin += Math.sign(e.deltaY) * 5;
+  cellMin += Math.sign(delta) * 5;
   cellMin = Math.max(150, Math.min(500, cellMin));
   localStorage.setItem(CELL_MIN_KEY, cellMin);
   document.documentElement.style.setProperty('--cell-min', cellMin + 'px');

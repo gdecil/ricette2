@@ -30,6 +30,12 @@
     .recipe-slideshow .nav-btn.prev{left:10px}
     .recipe-slideshow .nav-btn.next{right:10px}
     .recipe-slideshow .counter{position:absolute;top:8px;right:12px;color:#fff;font-size:11px;background:#0008;padding:3px 8px;border-radius:10px;z-index:2}
+    .recipe-slideshow .fullscreen-btn{position:absolute;top:8px;left:12px;width:34px;height:34px;border:0;border-radius:50%;background:#0008;color:#fff;font-size:16px;cursor:pointer;z-index:3}
+    .recipe-slideshow .fullscreen-btn:hover{background:#000b}
+    .recipe-slideshow:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;margin:0;border-radius:0;background:#0d1110}
+    .recipe-slideshow:fullscreen .slide-viewport{flex:1;width:100%;height:calc(100vh - 70px);aspect-ratio:auto}
+    .recipe-slideshow:fullscreen .thumbs{flex:0 0 58px;justify-content:center;background:#1a1e1a}
+    .recipe-slideshow:fullscreen .add-images{position:absolute;right:12px;bottom:12px;margin:0;background:#fff;border:0;z-index:3}
     .recipe-slideshow .thumbs{display:flex;gap:6px;padding:8px 10px 10px;overflow-x:auto;scrollbar-width:thin}
     .recipe-slideshow .thumb{flex:0 0 60px;height:40px;border-radius:4px;cursor:pointer;border:2px solid transparent;object-fit:cover;transition:border-color .2s,transform .15s}
     .recipe-slideshow .thumb:hover{transform:scale(1.08)}
@@ -44,6 +50,7 @@
     .category-tabs{display:flex;gap:7px;flex-wrap:wrap;overflow-x:visible;overflow-y:visible;margin:-8px 0 22px;padding:2px 0 7px;scrollbar-width:thin}.category-tab{flex:0 0 auto;border:1px solid var(--line);border-radius:18px;background:#fff;color:var(--muted);padding:8px 12px;font:600 12px 'DM Sans';white-space:nowrap;cursor:pointer}.category-tab span{margin-left:4px;color:inherit;font-size:10px;opacity:.7}.category-tab:hover{border-color:var(--green);color:var(--green)}.category-tab.active{border-color:var(--green);background:var(--green);color:#fff}.category-tab.active span{color:#fff}.recipe-card{min-width:0}.recipe-card .recipe-body>small{display:inline-block;color:var(--green);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
     .new-category-form{display:grid;gap:7px;margin:10px 0 4px}.new-category-form label{color:var(--green);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.new-category-form>div{display:flex;gap:8px}.new-category-form input{height:36px;min-width:0;flex:1;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:#fff}.new-category-form .secondary{padding:8px 12px}
     .category-section{min-width:0;margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f1f4ed;transition:background .2s,border-color .2s}.category-section.drag-target{background:#edf4df;border-color:var(--lime)}.category-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 13px;border-bottom:1px solid var(--line);padding:0 4px 9px}.category-heading h2{margin:0;color:var(--green);font:700 25px 'Playfair Display'}.category-heading span{color:var(--muted);font-size:11px}.category-grid{display:grid;grid-template-columns:1fr;gap:14px}.filtered-category .category-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.recipe-card[draggable="true"]{cursor:grab}.recipe-card.dragging{opacity:.45;cursor:grabbing}#recipe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));align-items:start;gap:18px}.main{max-width:none;padding-left:3vw;padding-right:3vw}@media(max-width:1200px){.filtered-category .category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:900px){.filtered-category .category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.main{min-width:0;width:calc(100% - 68px)}.topbar{flex-wrap:wrap}.topbar-actions{flex-wrap:wrap}#recipe-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.filtered-category .category-grid{grid-template-columns:1fr}}
+    #recipe-grid{grid-template-columns:repeat(auto-fill,minmax(min(var(--cell-min,270px),100%),min(var(--cell-min,270px),100%)))}
   </style>
 </head>
 <body>
@@ -72,6 +79,6 @@
     </div>
   </div>
   <div id="toast" class="toast"></div>
-  <script src="/static/app.js?v=2.6"></script>
+  <script src="/static/app.js?v=3.0"></script>
 </body>
 </html>

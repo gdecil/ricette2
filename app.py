@@ -457,7 +457,7 @@ async def upload_recipe_image(recipe_id: str, image: UploadFile = File(...)) -> 
     except OSError as error:
         raise HTTPException(500, "Impossibile salvare l'immagine") from error
     with closing(connect()) as db:
-        db.execute("UPDATE recipes SET image_path = ?, image_url = ?, image_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (f"/images/{filename}", "", digest, recipe_id))
+        db.execute("UPDATE recipes SET image_path = ?, image_url = ?, image_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (f"/images/{filename}", "", filename, recipe_id))
         row = db.execute("SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Ricetta non trovata")
@@ -468,9 +468,30 @@ async def upload_recipe_image(recipe_id: str, image: UploadFile = File(...)) -> 
 @app.delete("/api/recipes/{recipe_id}")
 def delete_recipe(recipe_id: str) -> dict[str, bool]:
     with closing(connect()) as db:
+        row = db.execute("SELECT id, image_hash, image_path FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Ricetta non trovata")
+        image_rows = db.execute(
+            "SELECT DISTINCT image_hash FROM recipe_images WHERE recipe_id = ?",
+            (recipe_id,),
+        ).fetchall()
+        primary_filename = Path(row["image_path"]).name if row["image_path"] else row["image_hash"]
+        image_hashes = [image_row["image_hash"] for image_row in image_rows]
+        if primary_filename:
+            image_hashes.append(primary_filename)
+        db.execute("DELETE FROM recipe_images WHERE recipe_id = ?", (recipe_id,))
         db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
         db.execute("DELETE FROM recipes_fts WHERE recipe_id = ?", (recipe_id,))
         db.commit()
+    for image_hash in set(image_hashes):
+        with closing(connect()) as db:
+            still_referenced = db.execute(
+                "SELECT 1 FROM recipe_images WHERE image_hash = ? "
+                "UNION ALL SELECT 1 FROM recipes WHERE image_hash = ? OR image_path = ? LIMIT 1",
+                (image_hash, image_hash, f"/images/{image_hash}"),
+            ).fetchone()
+        if not still_referenced:
+            (IMAGE_DIR / image_hash).unlink(missing_ok=True)
     return {"deleted": True}
 
 
@@ -490,6 +511,9 @@ async def upload_recipe_images(recipe_id: str, images: list[UploadFile] = File(.
     """Upload multiple images for a recipe."""
     if not images:
         raise HTTPException(400, "Nessuna immagine fornita")
+    with closing(connect()) as db:
+        if not db.execute("SELECT 1 FROM recipes WHERE id = ?", (recipe_id,)).fetchone():
+            raise HTTPException(404, "Ricetta non trovata")
     results = []
     for image in images:
         content_type = image.content_type or ""
@@ -508,12 +532,13 @@ async def upload_recipe_images(recipe_id: str, images: list[UploadFile] = File(.
         with closing(connect()) as db:
             row = db.execute("SELECT MAX(sort_order) FROM recipe_images WHERE recipe_id = ?", (recipe_id,)).fetchone()
             sort_order = (row[0] or 0) + 1
+            image_id = str(uuid.uuid4())
             db.execute(
                 "INSERT INTO recipe_images (id, recipe_id, image_hash, title, sort_order) VALUES (?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), recipe_id, filename, image.filename.replace('"', "") if image.filename else "foto", sort_order),
+                (image_id, recipe_id, filename, image.filename.replace('"', "") if image.filename else "foto", sort_order),
             )
             db.commit()
-        results.append({"id": str(uuid.uuid4()), "image_hash": filename, "sort_order": sort_order})
+        results.append({"id": image_id, "image_hash": filename, "sort_order": sort_order})
     return results
 
 
@@ -522,7 +547,7 @@ def delete_recipe_image(recipe_id: str, image_id: str) -> dict[str, bool]:
     """Delete an image and reorder remaining ones."""
     with closing(connect()) as db:
         row = db.execute(
-            "SELECT sort_order FROM recipe_images WHERE id = ? AND recipe_id = ?",
+            "SELECT sort_order, image_hash FROM recipe_images WHERE id = ? AND recipe_id = ?",
             (image_id, recipe_id),
         ).fetchone()
         if not row:
@@ -533,6 +558,13 @@ def delete_recipe_image(recipe_id: str, image_id: str) -> dict[str, bool]:
             (recipe_id, row["sort_order"]),
         )
         db.commit()
+        still_referenced = db.execute(
+            "SELECT 1 FROM recipe_images WHERE image_hash = ? "
+            "UNION ALL SELECT 1 FROM recipes WHERE image_hash = ? OR image_path = ? LIMIT 1",
+            (row["image_hash"], row["image_hash"], f"/images/{row['image_hash']}"),
+        ).fetchone()
+    if not still_referenced:
+        (IMAGE_DIR / row["image_hash"]).unlink(missing_ok=True)
     return {"deleted": True}
 
 
