@@ -321,12 +321,6 @@ async function loadSlideshow(recipeId) {
 }
 
 function renderSlideshow(images) {
-  if (!images.length) {
-    // Remove existing slideshow if any
-    const existing = document.getElementById('recipe-slideshow');
-    if (existing) existing.remove();
-    return;
-  }
   let slideshow = document.getElementById('recipe-slideshow');
   if (!slideshow) {
     const toolsDiv = document.querySelector('.recipe-detail-tools');
@@ -336,8 +330,13 @@ function renderSlideshow(images) {
     slideshow.className = 'recipe-slideshow';
     toolsDiv.parentElement.insertBefore(slideshow, toolsDiv);
   }
+  if (!images.length) {
+    slideshow.innerHTML = '<div class="no-images">Nessuna immagine. Carica le foto del piatto per creare uno slideshow.</div><label class="add-images" for="recipe-slideshow-upload">＋ Aggiungi immagini<input id="recipe-slideshow-upload" type="file" accept="image/*" multiple></label>';
+    slideshow.querySelector('#recipe-slideshow-upload').onchange = (e) => onUploadFiles(e);
+    return;
+  }
   const slide = images[state.currentSlide] || images[0];
-  slideshow.innerHTML = `<div class="slide-viewport"><div class="counter">${state.currentSlide + 1} / ${images.length}</div><button class="nav-btn prev" type="button">&#x25C0;</button><div class="slide active"><img src="/images/${slide.image_hash}" alt="${escapeHtml(slide.title || '')}"><div class="slide-caption">${escapeHtml(slide.title || '')}</div></div><button class="nav-btn next" type="button">&#x25B6;</button></div><div class="thumbs">${images.map((img, i) => `<div class="thumb-wrap"><button class="thumb-delete" data-id="${img.id}" type="button">&#x2715;</button><img class="thumb ${i === state.currentSlide ? 'active' : ''}" src="/images/${img.image_hash}" data-index="${i}" alt=""></div>`).join('')}</div><label class="add-images" for="recipe-image-upload">＋ Aggiungi immagini<input id="recipe-image-upload" type="file" accept="image/*" multiple></label>`;
+  slideshow.innerHTML = `<div class="slide-viewport"><div class="counter">${state.currentSlide + 1} / ${images.length}</div><button class="nav-btn prev" type="button">&#x25C0;</button><div class="slide active"><img src="/images/${slide.image_hash}" alt="${escapeHtml(slide.title || '')}"><div class="slide-caption">${escapeHtml(slide.title || '')}</div></div><button class="nav-btn next" type="button">&#x25B6;</button></div><div class="thumbs">${images.map((img, i) => `<div class="thumb-wrap"><button class="thumb-delete" data-id="${img.id}" type="button">&#x2715;</button><img class="thumb ${i === state.currentSlide ? 'active' : ''}" src="/images/${img.image_hash}" data-index="${i}" alt=""></div>`).join('')}</div><label class="add-images" for="recipe-slideshow-upload">＋ Aggiungi immagini<input id="recipe-slideshow-upload" type="file" accept="image/*" multiple></label>`;
   // Events
   slideshow.querySelector('.prev').onclick = () => navigateSlideshow(-1);
   slideshow.querySelector('.next').onclick = () => navigateSlideshow(1);
