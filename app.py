@@ -12,15 +12,16 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 
 import httpx
-try:
-    import trafilatura
-except ImportError:
-    trafilatura = None
 from bs4 import BeautifulSoup
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
+
+try:
+    import trafilatura
+except ImportError:
+    trafilatura = None
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -136,6 +137,14 @@ def init_db() -> None:
             CREATE VIRTUAL TABLE IF NOT EXISTS recipes_fts USING fts5(
                 recipe_id UNINDEXED, title, description, ingredients, instructions, categories, cuisine
             );
+            CREATE TABLE IF NOT EXISTS recipe_images (
+                id TEXT PRIMARY KEY,
+                recipe_id TEXT NOT NULL,
+                image_hash TEXT NOT NULL,
+                title TEXT DEFAULT '',
+                sort_order INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
             """
         )
         columns = {row[1] for row in db.execute("PRAGMA table_info(recipes)").fetchall()}
@@ -169,9 +178,13 @@ def refresh_fts(db: sqlite3.Connection, recipe: dict[str, Any]) -> None:
     db.execute(
         "INSERT INTO recipes_fts(recipe_id, title, description, ingredients, instructions, categories, cuisine) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
-            recipe["id"], recipe["title"], recipe["description"],
-            " ".join(recipe["ingredients"]), " ".join(recipe["instructions"]),
-            " ".join(recipe["categories"]), recipe["cuisine"],
+            recipe["id"],
+            recipe["title"],
+            recipe["description"],
+            " ".join(recipe["ingredients"]),
+            " ".join(recipe["instructions"]),
+            " ".join(recipe["categories"]),
+            recipe["cuisine"],
         ),
     )
 
@@ -208,17 +221,27 @@ def normalize_recipe(data: dict[str, Any], url: str, fallback_title: str = "Rice
         image = image.get("url", "")
     host = urlparse(url).netloc.replace("www.", "")
     return {
-        "id": str(uuid.uuid4()), "title": text(data.get("name")) or fallback_title,
-        "description": text(data.get("description")), "author": text(data.get("author")),
+        "id": str(uuid.uuid4()),
+        "title": text(data.get("name")) or fallback_title,
+        "description": text(data.get("description")),
+        "author": text(data.get("author")),
         "ingredients": list_text(data.get("recipeIngredient")),
         "instructions": list_text(data.get("recipeInstructions")),
-        "prep_time": text(data.get("prepTime")), "cook_time": text(data.get("cookTime")),
-        "total_time": text(data.get("totalTime")), "servings": text(data.get("recipeYield")),
-        "categories": list_text(data.get("recipeCategory")), "cuisine": text(data.get("recipeCuisine")),
+        "prep_time": text(data.get("prepTime")),
+        "cook_time": text(data.get("cookTime")),
+        "total_time": text(data.get("totalTime")),
+        "servings": text(data.get("recipeYield")),
+        "categories": list_text(data.get("recipeCategory")),
+        "cuisine": text(data.get("recipeCuisine")),
         "nutrition": data.get("nutrition", {}) if isinstance(data.get("nutrition", {}), dict) else {},
         "rating": data.get("aggregateRating", {}).get("ratingValue") if isinstance(data.get("aggregateRating"), dict) else None,
-        "source_url": url, "source_site": host, "image_path": "", "image_url": urljoin(url, str(image)) if image else "",
-        "image_hash": "", "status": "da provare", "favorite": 0,
+        "source_url": url,
+        "source_site": host,
+        "image_path": "",
+        "image_url": urljoin(url, str(image)) if image else "",
+        "image_hash": "",
+        "status": "da provare",
+        "favorite": 0,
     }
 
 
@@ -296,10 +319,12 @@ def recipes(q: str = "", ingredient: str = "", exclude_ingredient: str = "", fav
         if favorite:
             query += " AND r.favorite = 1" if q.strip() else " AND favorite = 1"
         if status:
-            query += " AND r.status = ?"; params.append(status)
+            query += " AND r.status = ?"
+            params.append(status)
         query += " ORDER BY updated_at DESC"
         if limit is not None:
-            query += " LIMIT ?"; params.append(limit)
+            query += " LIMIT ?"
+            params.append(limit)
         return [serialize_recipe(row) for row in db.execute(query, params).fetchall()]
 
 
@@ -333,7 +358,8 @@ def import_recipes(request: ImportRequest) -> list[dict[str, Any]]:
             try:
                 existing = db.execute("SELECT * FROM recipes WHERE source_url = ?", (url,)).fetchone()
                 if existing:
-                    imported.append(serialize_recipe(existing)); continue
+                    imported.append(serialize_recipe(existing))
+                    continue
                 page = client.get(url, follow_redirects=True, timeout=25)
                 page.raise_for_status()
                 recipe = extract_recipe(page.text, url)
@@ -357,15 +383,28 @@ def create_manual_recipe(request: ManualRecipeCreate) -> dict[str, Any]:
     if not title:
         raise HTTPException(422, "Il titolo è obbligatorio")
     recipe = {
-        "id": str(uuid.uuid4()), "title": title, "description": request.description.strip(),
-        "author": "", "ingredients": [item.strip() for item in request.ingredients if item.strip()],
+        "id": str(uuid.uuid4()),
+        "title": title,
+        "description": request.description.strip(),
+        "author": "",
+        "ingredients": [item.strip() for item in request.ingredients if item.strip()],
         "instructions": [item.strip() for item in request.instructions if item.strip()],
-        "prep_time": request.prep_time.strip(), "cook_time": request.cook_time.strip(), "total_time": "",
-        "servings": request.servings.strip(), "categories": [item.strip() for item in request.categories if item.strip()],
-        "cuisine": "", "nutrition": {}, "rating": None,
-        "source_url": "manual://" + str(uuid.uuid4()), "source_site": "Inserita manualmente",
-        "image_path": "", "image_url": "", "image_hash": "", "status": "da provare",
-        "favorite": 0, "manual_text": request.manual_text.strip(),
+        "prep_time": request.prep_time.strip(),
+        "cook_time": request.cook_time.strip(),
+        "total_time": "",
+        "servings": request.servings.strip(),
+        "categories": [item.strip() for item in request.categories if item.strip()],
+        "cuisine": "",
+        "nutrition": {},
+        "rating": None,
+        "source_url": "manual://" + str(uuid.uuid4()),
+        "source_site": "Inserita manualmente",
+        "image_path": "",
+        "image_url": "",
+        "image_hash": "",
+        "status": "da provare",
+        "favorite": 0,
+        "manual_text": request.manual_text.strip(),
     }
     columns = list(recipe)
     values = [json.dumps(recipe[column], ensure_ascii=False) if isinstance(recipe[column], (list, dict)) else recipe[column] for column in columns]
@@ -396,7 +435,9 @@ def update_recipe(recipe_id: str, update: RecipeUpdate) -> dict[str, Any]:
         row = db.execute("SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Ricetta non trovata")
-        recipe = serialize_recipe(row); refresh_fts(db, recipe); db.commit()
+        recipe = serialize_recipe(row)
+        refresh_fts(db, recipe)
+        db.commit()
         return recipe
 
 
@@ -427,5 +468,110 @@ async def upload_recipe_image(recipe_id: str, image: UploadFile = File(...)) -> 
 @app.delete("/api/recipes/{recipe_id}")
 def delete_recipe(recipe_id: str) -> dict[str, bool]:
     with closing(connect()) as db:
-        db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,)); db.execute("DELETE FROM recipes_fts WHERE recipe_id = ?", (recipe_id,)); db.commit()
+        db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
+        db.execute("DELETE FROM recipes_fts WHERE recipe_id = ?", (recipe_id,))
+        db.commit()
     return {"deleted": True}
+
+
+@app.get("/api/recipes/{recipe_id}/images")
+def get_recipe_images(recipe_id: str) -> list[dict[str, Any]]:
+    """Return all images for a recipe, ordered by sort_order."""
+    with closing(connect()) as db:
+        rows = db.execute(
+            "SELECT id, image_hash, title, sort_order, created_at FROM recipe_images WHERE recipe_id = ? ORDER BY sort_order ASC",
+            (recipe_id,),
+        ).fetchall()
+        return [{"id": row["id"], "image_hash": row["image_hash"], "title": row["title"] or "", "sort_order": row["sort_order"], "created_at": row["created_at"]} for row in rows]
+
+
+@app.post("/api/recipes/{recipe_id}/images")
+async def upload_recipe_images(recipe_id: str, images: list[UploadFile] = File(...)) -> list[dict[str, Any]]:
+    """Upload multiple images for a recipe."""
+    if not images:
+        raise HTTPException(400, "Nessuna immagine fornita")
+    results = []
+    for image in images:
+        content_type = image.content_type or ""
+        if not content_type.startswith("image/"):
+            raise HTTPException(415, f"{image.filename!r} non è un'immagine")
+        content = await image.read()
+        if not content:
+            raise HTTPException(400, f"{image.filename!r} è vuoto")
+        digest = hashlib.sha256(content).hexdigest()
+        extension = ".jpg" if content_type in {"image/jpeg", "image/jpg"} else ".png" if content_type == "image/png" else ".webp" if content_type == "image/webp" else ".img"
+        filename = f"{digest}{extension}"
+        try:
+            (IMAGE_DIR / filename).write_bytes(content)
+        except OSError as error:
+            raise HTTPException(500, f"Impossibile salvare {image.filename!r}") from error
+        with closing(connect()) as db:
+            row = db.execute("SELECT MAX(sort_order) FROM recipe_images WHERE recipe_id = ?", (recipe_id,)).fetchone()
+            sort_order = (row[0] or 0) + 1
+            db.execute(
+                "INSERT INTO recipe_images (id, recipe_id, image_hash, title, sort_order) VALUES (?, ?, ?, ?, ?)",
+                (str(uuid.uuid4()), recipe_id, digest, image.filename.replace('"', "") if image.filename else "foto", sort_order),
+            )
+            db.commit()
+        results.append({"id": str(uuid.uuid4()), "image_hash": digest, "sort_order": sort_order})
+    return results
+
+
+@app.delete("/api/recipes/{recipe_id}/images/{image_id}")
+def delete_recipe_image(recipe_id: str, image_id: str) -> dict[str, bool]:
+    """Delete an image and reorder remaining ones."""
+    with closing(connect()) as db:
+        row = db.execute(
+            "SELECT sort_order FROM recipe_images WHERE id = ? AND recipe_id = ?",
+            (image_id, recipe_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Immagine non trovata")
+        db.execute("DELETE FROM recipe_images WHERE id = ? AND recipe_id = ?", (image_id, recipe_id))
+        db.execute(
+            "UPDATE recipe_images SET sort_order = sort_order - 1 WHERE recipe_id = ? AND sort_order > ?",
+            (recipe_id, row["sort_order"]),
+        )
+        db.commit()
+    return {"deleted": True}
+
+
+@app.patch("/api/recipes/{recipe_id}/images/{image_id}/title")
+def update_recipe_image_title(recipe_id: str, image_id: str, title: str = Query(...)) -> dict[str, Any]:
+    """Update the caption/title of an image."""
+    with closing(connect()) as db:
+        db.execute(
+            "UPDATE recipe_images SET title = ? WHERE id = ? AND recipe_id = ?",
+            (title, image_id, recipe_id),
+        )
+        db.commit()
+        return {"ok": True}
+
+
+@app.patch("/api/recipes/{recipe_id}/images/{image_id}/reorder")
+def reorder_recipe_image(recipe_id: str, image_id: str, sort_order: int = Query(..., ge=0)) -> dict[str, Any]:
+    """Reorder a single image."""
+    with closing(connect()) as db:
+        current = db.execute(
+            "SELECT sort_order FROM recipe_images WHERE id = ? AND recipe_id = ?",
+            (image_id, recipe_id),
+        ).fetchone()
+        if not current:
+            raise HTTPException(404, "Immagine non trovata")
+        cur = current["sort_order"]
+        if sort_order > cur:
+            db.execute(
+                "UPDATE recipe_images SET sort_order = sort_order - 1 WHERE recipe_id = ? AND sort_order > ? AND sort_order <= ?",
+                (recipe_id, cur, sort_order),
+            )
+        elif sort_order < cur:
+            db.execute(
+                "UPDATE recipe_images SET sort_order = sort_order + 1 WHERE recipe_id = ? AND sort_order > ? AND sort_order <= ?",
+                (recipe_id, sort_order, cur),
+            )
+        db.execute(
+            "UPDATE recipe_images SET sort_order = ? WHERE id = ? AND recipe_id = ?",
+            (sort_order, image_id, recipe_id),
+        )
+        db.commit()
+        return {"ok": True}

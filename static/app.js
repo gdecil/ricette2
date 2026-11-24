@@ -1,4 +1,4 @@
-const state = { favoriteOnly: false, recipes: [], detailRecipeId: null, category: '' };
+const state = { favoriteOnly: false, recipes: [], detailRecipeId: null, category: '', detailImages: [], currentSlide: 0 };
 const recipeCategories = ['Antipasti', 'Primi', 'Secondi', 'Contorni', 'Dolci', 'Pane e pizza', 'Altro'];
 function availableCategories() {
   const customCategories = state.recipes.flatMap(categoryLabels).filter(category => !recipeCategories.includes(category));
@@ -254,9 +254,9 @@ function renderLibrary() {
   const grid = $('#recipe-grid'); $('#empty-library').classList.toggle('hidden', state.recipes.length > 0);
   const selectedCategory = state.category;
   const categoriesForFilter = availableCategories();
-  $('#category-tabs').innerHTML = `<button class="category-tab ${selectedCategory ? '' : 'active'}" data-category="" type="button">Tutte <span>${state.recipes.length}</span></button>${categoriesForFilter.map(category => { const count = state.recipes.filter(recipe => categoryLabels(recipe).includes(category)).length; return `<button class="category-tab ${selectedCategory === category ? 'active' : ''}" data-category="${escapeHtml(category)}" type="button">${escapeHtml(category)} <span>${count}</span></button>`; }).join('')}`;
+  $('#category-tabs').insertAdjacentHTML('beforeend', `<button class="category-tab ${selectedCategory ? '' : 'active'}" data-category="" type="button">Tutte <span>${state.recipes.length}</span></button>${categoriesForFilter.map(category => { const count = state.recipes.filter(recipe => categoryLabels(recipe).includes(category)).length; return `<button class="category-tab ${selectedCategory === category ? 'active' : ''}" data-category="${escapeHtml(category)}" type="button">${escapeHtml(category)} <span>${count}</span></button>`; }).join('')}`);
   const visibleRecipes = state.recipes.filter(recipe => !selectedCategory || categoryLabels(recipe).includes(selectedCategory));
-  grid.innerHTML = visibleRecipes.map(recipeCard).join('');
+  grid.insertAdjacentHTML('beforeend', visibleRecipes.map(recipeCard).join(''));
   $('#category-tabs').querySelectorAll('.category-tab').forEach(button => button.addEventListener('click', () => { state.category = button.dataset.category; renderLibrary(); }));
   grid.querySelectorAll('[data-favorite]').forEach(button => button.addEventListener('click', async (event) => { event.stopPropagation(); await fetch(`/api/recipes/${button.dataset.favorite}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({favorite: button.textContent === '♡'}) }); loadLibrary(); }));
   grid.querySelectorAll('.recipe-image').forEach(image => image.addEventListener('click', () => showRecipeDetail(state.recipes.find(recipe => recipe.id === image.closest('.recipe-card').dataset.id))));
@@ -266,7 +266,7 @@ function showRecipeDetail(recipe) {
   state.detailRecipeId = recipe.id;
   const list = (items, tag) => (items || []).length ? `<${tag}>${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</${tag}>` : '<p>Non disponibile</p>';
   const nutrition = Object.entries(recipe.nutrition || {}).map(([key, value]) => `${escapeHtml(key)}: ${escapeHtml(value)}`).join(' · ');
-  $('#recipe-detail-content').innerHTML = `${recipe.image_path ? `<div class="recipe-detail-image" style="background-image:url('${recipe.image_path}')"></div>` : ''}<div class="recipe-detail-content"><small>${escapeHtml(recipe.source_site || 'ricetta')}</small><h2>${escapeHtml(recipe.title)}</h2><label class="status-control">Stato ricetta <select id="recipe-status"><option value="da provare" ${recipe.status === 'da provare' ? 'selected' : ''}>Da provare</option><option value="in preparazione" ${recipe.status === 'in preparazione' ? 'selected' : ''}>In preparazione</option><option value="già preparata" ${recipe.status === 'già preparata' ? 'selected' : ''}>Già preparata</option></select></label><div class="recipe-detail-meta">${[['Preparazione', recipe.prep_time], ['Cottura', recipe.cook_time], ['Totale', recipe.total_time], ['Porzioni', recipe.servings], ['Cucina', recipe.cuisine], ['Valutazione', recipe.rating]].filter(([, value]) => value).map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div><p>${escapeHtml(recipe.description || 'Nessuna descrizione disponibile.')}</p><h4>Ingredienti</h4>${list(recipe.ingredients, 'ul')}<h4>Procedimento</h4>${list(recipe.instructions, 'ol')}${nutrition ? `<h4>Informazioni nutrizionali</h4><p>${nutrition}</p>` : ''}<form id="manual-text-form" class="manual-text-form"><label for="manual-text">Testo aggiuntivo</label><textarea id="manual-text" rows="8" placeholder="Incolla qui una ricetta o degli appunti...">${escapeHtml(recipe.manual_text || '')}</textarea><button class="primary" type="submit">Salva testo</button></form><h4>Fonte originale</h4>${recipe.source_url.startsWith('manual://') ? '<p>Inserita manualmente</p>' : `<a class="recipe-source" href="${escapeHtml(recipe.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(recipe.source_url)}</a>`}<div class="recipe-detail-tools">${categoryInputHtml(recipe)}<label class="image-upload">${recipe.image_path ? 'Sostituisci immagine' : 'Aggiungi immagine'}<input id="recipe-image-upload" type="file" accept="image/*"></label></div><button id="delete-recipe" class="danger-button" type="button">Elimina ricetta</button></div>`;
+  $('#recipe-detail-content').insertAdjacentHTML('beforeend', `${recipe.image_path ? `<div class="recipe-detail-image" style="background-image:url('${recipe.image_path}')"></div>` : ''}<div class="recipe-detail-content"><small>${escapeHtml(recipe.source_site || 'ricetta')}</small><h2>${escapeHtml(recipe.title)}</h2><label class="status-control">Stato ricetta <select id="recipe-status"><option value="da provare" ${recipe.status === 'da provare' ? 'selected' : ''}>Da provare</option><option value="in preparazione" ${recipe.status === 'in preparazione' ? 'selected' : ''}>In preparazione</option><option value="già preparata" ${recipe.status === 'già preparata' ? 'selected' : ''}>Già preparata</option></select></label><div class="recipe-detail-meta">${[['Preparazione', recipe.prep_time], ['Cottura', recipe.cook_time], ['Totale', recipe.total_time], ['Porzioni', recipe.servings], ['Cucina', recipe.cuisine], ['Valutazione', recipe.rating]].filter(([, value]) => value).map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div><p>${escapeHtml(recipe.description || 'Nessuna descrizione disponibile.')}</p><h4>Ingredienti</h4>${list(recipe.ingredients, 'ul')}<h4>Procedimento</h4>${list(recipe.instructions, 'ol')}${nutrition ? `<h4>Informazioni nutrizionali</h4><p>${nutrition}</p>` : ''}<form id="manual-text-form" class="manual-text-form"><label for="manual-text">Testo aggiuntivo</label><textarea id="manual-text" rows="8" placeholder="Incolla qui una ricetta o degli appunti...">${escapeHtml(recipe.manual_text || '')}</textarea><button class="primary" type="submit">Salva testo</button></form><h4>Fonte originale</h4>${recipe.source_url.startsWith('manual://') ? '<p>Inserita manualmente</p>' : `<a class="recipe-source" href="${escapeHtml(recipe.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(recipe.source_url)}</a>`}<div class="recipe-detail-tools">${categoryInputHtml(recipe)}</div><button id="delete-recipe" class="danger-button" type="button">Elimina ricetta</button></div>); `); loadSlideshow(recipe);
   const saveRecipeCategoriesDebounced = debounce((categories) => {
     fetch(`/api/recipes/${recipe.id}`, {
       method: 'PATCH',
@@ -294,7 +294,6 @@ function showRecipeDetail(recipe) {
     if (response.ok) { closeRecipeDetail(); toast('Ricetta eliminata'); loadLibrary(); }
     else toast('Impossibile eliminare la ricetta');
   });
-  $('#recipe-image-upload').addEventListener('change', uploadRecipeImage);
   $('#recipe-status').addEventListener('change', async (event) => {
     const status = event.target.value === 'già preparata' ? 'preparata' : event.target.value;
     const response = await fetch(`/api/recipes/${recipe.id}`, { method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({status}) });
@@ -308,19 +307,86 @@ function showRecipeDetail(recipe) {
     else toast('Impossibile salvare il testo');
   });
 }
-async function uploadRecipeImage(event) {
-  const file = event.target.files[0]; if (!file) return;
+function closeRecipeDetail() { $('#recipe-detail').classList.add('hidden'); }
+
+async function loadSlideshow(recipeId) {
+  try {
+    const res = await fetch(`/api/recipes/${recipeId}/images`);
+    if (!res.ok) return;
+    const images = await res.json();
+    state.detailImages = images;
+    state.currentSlide = 0;
+    renderSlideshow(images);
+  } catch (e) {}
+}
+
+function renderSlideshow(images) {
+  if (!images.length) {
+    // Remove existing slideshow if any
+    const existing = document.getElementById('recipe-slideshow');
+    if (existing) existing.remove();
+    return;
+  }
+  let slideshow = document.getElementById('recipe-slideshow');
+  if (!slideshow) {
+    const toolsDiv = document.querySelector('.recipe-detail-tools');
+    if (!toolsDiv) return;
+    slideshow = document.createElement('div');
+    slideshow.id = 'recipe-slideshow';
+    slideshow.className = 'recipe-slideshow';
+    toolsDiv.parentElement.insertBefore(slideshow, toolsDiv);
+  }
+  const slide = images[state.currentSlide] || images[0];
+  slideshow.innerHTML = `<div class="slide-viewport"><div class="counter">${state.currentSlide + 1} / ${images.length}</div><button class="nav-btn prev" type="button">&#x25C0;</button><div class="slide active"><img src="/images/${slide.image_hash}" alt="${escapeHtml(slide.title || '')}"><div class="slide-caption">${escapeHtml(slide.title || '')}</div></div><button class="nav-btn next" type="button">&#x25B6;</button></div><div class="thumbs">${images.map((img, i) => `<div class="thumb-wrap"><button class="thumb-delete" data-id="${img.id}" type="button">&#x2715;</button><img class="thumb ${i === state.currentSlide ? 'active' : ''}" src="/images/${img.image_hash}" data-index="${i}" alt=""></div>`).join('')}</div><label class="add-images" for="recipe-image-upload">＋ Aggiungi immagini<input id="recipe-image-upload" type="file" accept="image/*" multiple></label>`;
+  // Events
+  slideshow.querySelector('.prev').onclick = () => navigateSlideshow(-1);
+  slideshow.querySelector('.next').onclick = () => navigateSlideshow(1);
+  slideshow.querySelectorAll('.thumb').forEach(btn => btn.onclick = () => onThumbClick(+btn.dataset.index));
+  slideshow.querySelectorAll('.thumb-delete').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); onDeleteImage(btn.dataset.id); });
+  slideshow.querySelector('.add-images').onchange = (e) => onUploadFiles(e);
+}
+
+function navigateSlideshow(dir) {
+  const len = state.detailImages.length;
+  if (!len) return;
+  state.currentSlide = (state.currentSlide + dir + len) % len;
+  const slides = document.querySelectorAll('#recipe-slideshow .slide');
+  slides.forEach(s => s.classList.remove('active'));
+  slides[state.currentSlide]?.classList.add('active');
+  const counter = document.querySelector('#recipe-slideshow .counter');
+  if (counter) counter.textContent = `${state.currentSlide + 1} / ${len}`;
+  document.querySelectorAll('#recipe-slideshow .thumb').forEach((t, i) => t.classList.toggle('active', i === state.currentSlide));
+}
+
+function onThumbClick(index) {
+  state.currentSlide = index;
+  navigateSlideshow(0);
+}
+
+async function onDeleteImage(imageId) {
+  if (!window.confirm('Eliminare questa immagine?')) return;
+  const res = await fetch(`/api/recipes/${state.detailRecipeId}/images/${imageId}`, { method: 'DELETE' });
+  if (res.ok) { state.detailImages = []; loadSlideshow(state.detailRecipeId); toast('Immagine eliminata'); }
+  else toast('Impossibile eliminare');
+}
+
+async function onUploadFiles(event) {
+  const files = event.target.files;
+  if (!files.length) return;
   const recipeId = state.detailRecipeId;
   if (!recipeId) return toast('Ricetta non trovata');
-  const formData = new FormData(); formData.append('image', file);
-  const response = await fetch(`/api/recipes/${recipeId}/image`, {method: 'POST', body: formData});
-  if (!response.ok) { const payload = await response.json(); return toast(payload.detail || 'Immagine non caricata'); }
-  const recipe = await response.json(); const current = state.recipes.find(item => item.id === recipeId); Object.assign(current, recipe); toast('Immagine salvata'); closeRecipeDetail(); renderLibrary();
+  const formData = new FormData();
+  for (const file of files) formData.append('images', file);
+  const res = await fetch(`/api/recipes/${recipeId}/images`, { method: 'POST', body: formData });
+  if (!res.ok) { const d = await res.json(); return toast(d.detail || 'Impossibile caricare'); }
+  const added = await res.json();
+  state.detailImages = [];
+  await loadSlideshow(recipeId);
+  toast(`${added.length} immagine${added.length > 1 ? 'i' : ''} aggiunt${added.length > 1 ? 'e' : 'a'} salvat${added.length > 1 ? 'e' : 'a'}`);
 }
-function closeRecipeDetail() { $('#recipe-detail').classList.add('hidden'); }
 function showManualRecipeForm() {
   state.detailRecipeId = null;
-  $('#recipe-detail-content').innerHTML = `<form id="manual-recipe-form" class="recipe-detail-content manual-recipe-form"><h2>Nuova ricetta</h2><label for="manual-title">Titolo *</label><input id="manual-title" name="title" required maxlength="200" autofocus><label for="manual-description">Descrizione</label><textarea id="manual-description" name="description" rows="2"></textarea>${categoryInputHtml({})}<div class="form-row"><label for="manual-prep-time">Preparazione<input id="manual-prep-time" name="prep_time" placeholder="es. 20 min"></label><label for="manual-cook-time">Cottura<input id="manual-cook-time" name="cook_time" placeholder="es. 35 min"></label></div><label for="manual-servings">Porzioni</label><input id="manual-servings" name="servings" placeholder="es. 4 persone"><label class="status-control">Stato ricetta <select id="manual-status" name="status"><option value="da provare" selected>Da provare</option><option value="in preparazione">In preparazione</option><option value="preparata">preparata</option></select></label><label for="manual-ingredients">Ingredienti <small>Uno per riga</small></label><textarea id="manual-ingredients" name="ingredients" rows="5" placeholder="200 g di pasta&#10;1 cipolla"></textarea><label for="manual-instructions">Procedimento <small>Un passaggio per riga</small></label><textarea id="manual-instructions" name="instructions" rows="6"></textarea><label for="manual-notes">Appunti</label><textarea id="manual-notes" name="manual_text" rows="3"></textarea><div class="form-actions"><button class="secondary" type="button" id="cancel-manual-recipe">Annulla</button><button class="primary" type="submit">Salva ricetta</button></div></form>`;
+  $('#recipe-detail-content').insertAdjacentHTML('beforeend', `<form id="manual-recipe-form" class="recipe-detail-content manual-recipe-form"><h2>Nuova ricetta</h2><label for="manual-title">Titolo *</label><input id="manual-title" name="title" required maxlength="200" autofocus><label for="manual-description">Descrizione</label><textarea id="manual-description" name="description" rows="2"></textarea>${categoryInputHtml({})}<div class="form-row"><label for="manual-prep-time">Preparazione<input id="manual-prep-time" name="prep_time" placeholder="es. 20 min"></label><label for="manual-cook-time">Cottura<input id="manual-cook-time" name="cook_time" placeholder="es. 35 min"></label></div><label for="manual-servings">Porzioni</label><input id="manual-servings" name="servings" placeholder="es. 4 persone"><label class="status-control">Stato ricetta <select id="manual-status" name="status"><option value="da provare" selected>Da provare</option><option value="in preparazione">In preparazione</option><option value="preparata">preparata</option></select></label><label for="manual-ingredients">Ingredienti <small>Uno per riga</small></label><textarea id="manual-ingredients" name="ingredients" rows="5" placeholder="200 g di pasta&#10;1 cipolla"></textarea><label for="manual-instructions">Procedimento <small>Un passaggio per riga</small></label><textarea id="manual-instructions" name="instructions" rows="6"></textarea><label for="manual-notes">Appunti</label><textarea id="manual-notes" name="manual_text" rows="3"></textarea><div class="form-actions"><button class="secondary" type="button" id="cancel-manual-recipe">Annulla</button><button class="primary" type="submit">Salva ricetta</button></div></form>`);
   $('#recipe-detail').classList.remove('hidden');
   setupCategoryEditor();
   $('#manual-title').focus();
@@ -356,12 +422,11 @@ function showManualRecipeForm() {
 function showView(view) { $('#library-view').classList.toggle('hidden', view !== 'library'); $('#search-view').classList.toggle('hidden', view !== 'search'); $('#page-title').textContent = view === 'library' ? 'La mia raccolta' : 'Cerca online'; document.querySelectorAll('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view)); if (view === 'library') loadLibrary(); }
 async function runSearch() {
   const query = $('#online-search').value.trim(); if (query.length < 2) return toast('Scrivi almeno due caratteri');
-  const container = $('#search-results'); container.innerHTML = '<p>Sto cercando...</p>';
+  const container = $('#search-results'); container.insertAdjacentHTML('beforeend', '<p>Sto cercando...</p>');
   const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`); const payload = await response.json();
-  if (!response.ok) { container.innerHTML = `<p class="empty">${escapeHtml(payload.detail || 'SearXNG non disponibile.')}</p>`; return; }
+  if (!response.ok) { container.insertAdjacentHTML('beforeend', `<p class="empty">${escapeHtml(payload.detail || 'SearXNG non disponibile.')}</p>`); return; }
   const results = payload;
-  container.innerHTML = results.length ? results.map(result => `<article class="result"><div><small>${escapeHtml(result.source)}</small><h3>${escapeHtml(result.title)}</h3><p>${escapeHtml(result.description || '')}</p><a class="result-url" href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(result.url)}</a></div><button class="${result.saved ? 'saved' : ''}" data-url="${escapeHtml(result.url)}">${result.saved ? 'Già salvata' : '＋ Salva ricetta'}</button></article>`).join('') : '<p class="empty">Nessun risultato. Verifica che SearXNG sia raggiungibile.</p>';
-  container.querySelectorAll('button:not(.saved)').forEach(button => button.addEventListener('click', async () => { button.disabled = true; button.textContent = 'Importazione...'; const response = await fetch('/api/import', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({urls:[button.dataset.url]})}); const [recipe] = await response.json(); if (recipe.error) { toast('Importazione non riuscita'); button.disabled = false; button.textContent = '＋ Salva ricetta'; } else { button.textContent = 'Salvata'; button.classList.add('saved'); toast('Ricetta salvata nella raccolta'); loadStats(); } }));
+  container.insertAdjacentHTML('beforeend', results.length ? results.map(result => `<article class="result"><div><small>${escapeHtml(result.source)}</small><h3>${escapeHtml(result.title)}</h3><p>${escapeHtml(result.description || '')}</p><a class="result-url" href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(result.url)}</a></div><button class="${result.saved ? 'saved' : ''}" data-url="${escapeHtml(result.url)}">${result.saved ? 'Già salvata' : '＋ Salva ricetta'}</button></article>`).join('') : '<p class="empty">Nessun risultato. Verifica che SearXNG sia raggiungibile.</p>');  container.querySelectorAll('button:not(.saved)').forEach(button => button.addEventListener('click', async () => { button.disabled = true; button.textContent = 'Importazione...'; const response = await fetch('/api/import', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({urls:[button.dataset.url]})}); const [recipe] = await response.json(); if (recipe.error) { toast('Importazione non riuscita'); button.disabled = false; button.textContent = '＋ Salva ricetta'; } else { button.textContent = 'Salvata'; button.classList.add('saved'); toast('Ricetta salvata nella raccolta'); loadStats(); } }));
 }
 async function importFromUrl(event) {
   event.preventDefault();
@@ -388,7 +453,7 @@ function updateRecipeCategories(recipe, selectedCategories) {
   if (recipe.categories && recipe.categories.length > 0) {
     display.innerHTML = recipe.categories.map(cat => `<span class="category-tag">${escapeHtml(categoryLabel({categories: [cat]}) || cat)}</span>`).join('');
   } else {
-    display.innerHTML = '<span class="category-placeholder">Nessuna categoria</span>';
+    display.insertAdjacentHTML('beforeend', '<span class="category-placeholder">Nessuna categoria</span>');
   }
 }
 
