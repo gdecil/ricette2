@@ -462,4 +462,20 @@ $('#run-search').addEventListener('click', runSearch); $('#online-search').addEv
 $('#new-search').addEventListener('click', () => showView('search')); $('#empty-search').addEventListener('click', () => showView('search')); $('#import-url-toggle').addEventListener('click', () => { $('#url-import-form').classList.toggle('hidden'); if (!$('#url-import-form').classList.contains('hidden')) $('#recipe-url').focus(); }); $('#url-import-form').addEventListener('submit', importFromUrl); document.querySelectorAll('.nav-item').forEach(item => item.addEventListener('click', () => showView(item.dataset.view)));
 $('#manual-recipe-toggle').addEventListener('click', showManualRecipeForm);
 $('#close-detail').addEventListener('click', closeRecipeDetail); $('#recipe-detail').addEventListener('click', event => { if (event.target.id === 'recipe-detail') closeRecipeDetail(); }); document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRecipeDetail(); });
+
+// Shift+wheel column resize
+const CELL_MIN_KEY = 'ricette_cell_min';
+let cellMin = parseInt(localStorage.getItem(CELL_MIN_KEY)) || 220;
+document.documentElement.style.setProperty('--cell-min', cellMin + 'px');
+document.addEventListener('wheel', (e) => {
+  if (!e.shiftKey) return;
+  const grid = document.getElementById('recipe-grid');
+  if (!grid || !document.activeElement.closest('.recipe-grid')) return;
+  e.preventDefault();
+  cellMin += Math.sign(e.deltaY) * 5;
+  cellMin = Math.max(150, Math.min(500, cellMin));
+  localStorage.setItem(CELL_MIN_KEY, cellMin);
+  document.documentElement.style.setProperty('--cell-min', cellMin + 'px');
+}, { passive: false });
+
 loadLibrary();
