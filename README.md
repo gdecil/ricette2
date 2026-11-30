@@ -62,19 +62,15 @@ Avvia il server FastAPI:
 ```
 L'app sarà accessibile su `http://127.0.0.1:8000`.
 
-## 🌐 Accesso Remoto e Networking
+## 🌐 Accesso dalla rete locale
 
-### Rete Locale
-Per accedere dall'interno della tua rete locale, avvia Uvicorn con:
+Per rendere l'app raggiungibile dagli altri dispositivi della rete, avvia Uvicorn con:
 ```powershell
 .venv\Scripts\python.exe -m uvicorn app:app --host 0.0.0.0 --port 8000
 ```
-*Nota: Assicurati di aprire la porta 8000 sul firewall di Windows se necessario.*
+Apri `http://<IP-locale-del-computer>:8000` dagli altri dispositivi e, se necessario, consenti la porta 8000 nel firewall. Le modifiche (creazione, aggiornamento, eliminazione e caricamento immagini) sono accettate solo da `192.168.x.x` o dal computer stesso (`localhost`); gli altri indirizzi ricevono una risposta `403`. Le richieste di sola lettura restano accessibili.
 
-### Accesso da Internet (Sicurezza)
-**Attenzione**: Questa versione non include autenticazione nativa. Per accedere da remoto in sicurezza:
-- Usa una VPN (es. **Tailscale** o **WireGuard**).
-- Oppure configura un reverse proxy HTTPS con autenticazione e rate limiting.
+Il controllo usa l'indirizzo della connessione ricevuta dal server e non si fida degli header `X-Forwarded-For` o `X-Real-IP`. Se usi un reverse proxy o una VPN, configura l'accesso in modo che il server possa distinguere correttamente i dispositivi della rete locale; non esporre direttamente il server a Internet.
 
 ## 🤖 Configurazione Ollama (Opzionale)
 

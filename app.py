@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -13,8 +14,8 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -33,6 +34,38 @@ IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title="Ricette Locali", version="0.1.0")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/images", StaticFiles(directory=IMAGE_DIR), name="images")
+
+LOCAL_IPV4_NETWORK = ipaddress.ip_network("192.168.0.0/16")
+MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def is_local_client(address: str | None) -> bool:
+    if not address:
+        return False
+    try:
+        client_ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if isinstance(client_ip, ipaddress.IPv6Address) and client_ip.ipv4_mapped:
+        client_ip = client_ip.ipv4_mapped
+    return client_ip.is_loopback or (
+        isinstance(client_ip, ipaddress.IPv4Address) and client_ip in LOCAL_IPV4_NETWORK
+    )
+
+
+@app.middleware("http")
+async def restrict_remote_writes(request: Request, call_next):
+    client_address = request.client.host if request.client else None
+    if (
+        request.url.path.startswith("/api/")
+        and request.method in MUTATING_METHODS
+        and not is_local_client(client_address)
+    ):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Le modifiche sono consentite solo dalla rete locale."},
+        )
+    return await call_next(request)
 
 
 class ImportRequest(BaseModel):
